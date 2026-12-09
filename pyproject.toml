@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fakeperson"
-version = "0.0.1"
+version = "0.1.0"
 description = "Synthetic, clearly-labelled fictional characters and test data for development, games and creative work (Linux, Quickshell)."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 authors = [{ name = "r3dg0d" }]
-dependencies = []
+dependencies = ["httpx>=0.27"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]

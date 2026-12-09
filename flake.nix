@@ -11,11 +11,13 @@
       packages = forAll (pkgs: rec {
         fakeperson = pkgs.python3Packages.buildPythonApplication {
           pname = "fakeperson";
-          version = "0.0.1";
+          version = "0.1.0";
           pyproject = true;
           src = ./.;
           build-system = [ pkgs.python3Packages.hatchling ];
+          dependencies = [ pkgs.python3Packages.httpx ];
           nativeCheckInputs = [ pkgs.python3Packages.pytestCheckHook ];
+          pythonImportsCheck = [ "fakeperson" ];
           meta = {
             description = "Synthetic, clearly-labelled fictional characters and test data for development, games and creative work (Linux, Quickshell).";
             license = pkgs.lib.licenses.mit;
@@ -27,7 +29,7 @@
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
           packages = with pkgs; [
-            (python3.withPackages (p: with p; [ pytest mypy ]))
+            (python3.withPackages (p: with p; [ httpx pytest mypy ]))
             ruff
           ];
         };
