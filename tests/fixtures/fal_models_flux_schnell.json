@@ -1,0 +1,295 @@
+{
+ "models": [
+  {
+   "endpoint_id": "fal-ai/flux/schnell",
+   "metadata": {
+    "display_name": "FLUX.1 [schnell]",
+    "category": "text-to-image"
+   },
+   "openapi": {
+    "openapi": "3.1.0",
+    "info": {
+     "title": "Queue OpenAPI for fal-ai/flux/schnell",
+     "version": "1.0.0",
+     "description": "The OpenAPI schema for the fal-ai/flux/schnell queue.",
+     "x-fal-metadata": {
+      "endpointId": "fal-ai/flux/schnell",
+      "category": "text-to-image",
+      "thumbnailUrl": "https://v3b.fal.media/files/b/0a9af64d/GxvCUPd3gO-MSYcy06g0x_1641cfe028c2429b8e12e4fc320eb0a8.jpg",
+      "playgroundUrl": "https://fal.ai/models/fal-ai/flux/schnell",
+      "documentationUrl": "https://fal.ai/models/fal-ai/flux/schnell/api",
+      "about": "FLUX.1 [schnell], turbo mode for next generation text-to-image model FLUX."
+     }
+    },
+    "paths": {
+     "/fal-ai/flux/schnell": {
+      "post": {
+       "requestBody": {
+        "required": true,
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/FluxSchnellInput"
+          }
+         }
+        }
+       },
+       "responses": {
+        "200": {
+         "description": "The request status.",
+         "content": {
+          "application/json": {
+           "schema": {
+            "$ref": "#/components/schemas/QueueStatus"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "components": {
+     "schemas": {
+      "FluxSchnellInput": {
+       "properties": {
+        "image_size": {
+         "default": "landscape_4_3",
+         "description": "The size of the generated image.",
+         "title": "Image Size",
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/ImageSize"
+          },
+          {
+           "enum": [
+            "square_hd",
+            "square",
+            "portrait_4_3",
+            "portrait_16_9",
+            "landscape_4_3",
+            "landscape_16_9"
+           ],
+           "type": "string"
+          }
+         ]
+        },
+        "sync_mode": {
+         "default": false,
+         "description": "If `True`, the media will be returned as a data URI and the output data won't be available in the request history.",
+         "title": "Sync Mode",
+         "type": "boolean"
+        },
+        "enable_safety_checker": {
+         "default": true,
+         "description": "If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.",
+         "title": "Enable Safety Checker",
+         "type": "boolean"
+        },
+        "guidance_scale": {
+         "type": "number",
+         "default": 3.5,
+         "description": "\n        The CFG (Classifier Free Guidance) scale is a measure of how close you want\n        the model to stick to your prompt when looking for a related image to show you.\n    ",
+         "title": "Guidance scale (CFG)",
+         "minimum": 1,
+         "maximum": 20
+        },
+        "prompt": {
+         "description": "The prompt to generate an image from.",
+         "title": "Prompt",
+         "type": "string"
+        },
+        "acceleration": {
+         "default": "none",
+         "description": "The speed of the generation. The higher the speed, the faster the generation.",
+         "title": "Acceleration",
+         "enum": [
+          "none",
+          "regular",
+          "high"
+         ],
+         "type": "string"
+        },
+        "output_format": {
+         "default": "jpeg",
+         "description": "The format of the generated image.",
+         "title": "Output Format",
+         "enum": [
+          "jpeg",
+          "png"
+         ],
+         "type": "string"
+        },
+        "seed": {
+         "description": "\n        The same seed and the same prompt given to the same version of the model\n        will output the same image every time.\n    ",
+         "title": "Seed",
+         "anyOf": [
+          {
+           "type": "integer"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "num_inference_steps": {
+         "type": "integer",
+         "default": 4,
+         "description": "The number of inference steps to perform.",
+         "title": "Num Inference Steps",
+         "minimum": 1,
+         "maximum": 12
+        },
+        "num_images": {
+         "type": "integer",
+         "default": 1,
+         "description": "The number of images to generate.",
+         "title": "Num Images",
+         "minimum": 1,
+         "maximum": 4
+        }
+       },
+       "x-fal-order-properties": [
+        "num_inference_steps",
+        "prompt",
+        "image_size",
+        "seed",
+        "guidance_scale",
+        "sync_mode",
+        "num_images",
+        "enable_safety_checker",
+        "output_format",
+        "acceleration"
+       ],
+       "required": [
+        "prompt"
+       ],
+       "title": "SchnellTextToImageInput",
+       "type": "object"
+      },
+      "FluxSchnellOutput": {
+       "properties": {
+        "timings": {
+         "additionalProperties": {
+          "type": "number"
+         },
+         "title": "Timings",
+         "type": "object"
+        },
+        "prompt": {
+         "description": "The prompt used for generating the image.",
+         "title": "Prompt",
+         "type": "string"
+        },
+        "seed": {
+         "description": "\n            Seed of the generated Image. It will be the same value of the one passed in the\n            input or the randomly generated that was used in case none was passed.\n        ",
+         "title": "Seed",
+         "type": "integer"
+        },
+        "has_nsfw_concepts": {
+         "type": "array",
+         "description": "Whether the generated images contain NSFW concepts.",
+         "title": "Has Nsfw Concepts",
+         "items": {
+          "type": "boolean"
+         }
+        },
+        "images": {
+         "type": "array",
+         "description": "The generated image files info.",
+         "title": "Images",
+         "items": {
+          "$ref": "#/components/schemas/Image"
+         }
+        }
+       },
+       "x-fal-order-properties": [
+        "images",
+        "timings",
+        "seed",
+        "has_nsfw_concepts",
+        "prompt"
+       ],
+       "required": [
+        "images",
+        "timings",
+        "seed",
+        "has_nsfw_concepts",
+        "prompt"
+       ],
+       "title": "Output",
+       "type": "object"
+      },
+      "ImageSize": {
+       "properties": {
+        "height": {
+         "type": "integer",
+         "default": 512,
+         "description": "The height of the generated image.",
+         "title": "Height",
+         "exclusiveMinimum": 0,
+         "maximum": 14142
+        },
+        "width": {
+         "type": "integer",
+         "default": 512,
+         "description": "The width of the generated image.",
+         "title": "Width",
+         "exclusiveMinimum": 0,
+         "maximum": 14142
+        }
+       },
+       "x-fal-order-properties": [
+        "width",
+        "height"
+       ],
+       "title": "ImageSize",
+       "type": "object"
+      },
+      "Image": {
+       "properties": {
+        "height": {
+         "title": "Height",
+         "type": "integer"
+        },
+        "content_type": {
+         "default": "image/jpeg",
+         "title": "Content Type",
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "width": {
+         "title": "Width",
+         "type": "integer"
+        },
+        "url": {
+         "title": "Url",
+         "type": "string"
+        }
+       },
+       "x-fal-order-properties": [
+        "url",
+        "width",
+        "height",
+        "content_type"
+       ],
+       "required": [
+        "url",
+        "width",
+        "height"
+       ],
+       "title": "Image",
+       "type": "object"
+      }
+     }
+    }
+   }
+  }
+ ]
+}
