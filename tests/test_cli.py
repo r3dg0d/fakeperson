@@ -132,6 +132,9 @@ def fake_fal(
             )
         if url.endswith("/v1/models"):
             return httpx.Response(200, json=schnell_models)
+        if url.endswith("/pricing/estimate"):  # a free quote, not a job
+            item = {"status": "unavailable", "error": {"message": "not supported"}}
+            return httpx.Response(200, json={"currency": "USD", "items": [item]})
         if req.method == "POST":
             state["submits"] += 1
             state["input"] = json.loads(req.content)

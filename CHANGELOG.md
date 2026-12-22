@@ -2,6 +2,15 @@
 
 All notable changes are documented here. Format: Keep a Changelog; versions: SemVer.
 
+## [0.1.1] - 2026-12-22
+
+### Fixed
+- Models that fal.ai documents under another path (`openai/gpt-image-2`,
+  `openai/gpt-image-2.6/...`) failed with "no submit operation in schema".
+- Models billed per token could not be estimated and were refused. fakeperson
+  now asks fal.ai to price the exact request (free; sends the prompt and
+  settings, generates nothing) and books 25% more when the quote is approximate.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

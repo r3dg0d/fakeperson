@@ -46,6 +46,27 @@ class BudgetError(RuntimeError):
     pass
 
 
+class UnpredictableUnit(BudgetError):
+    """The billing unit says nothing about what one request costs."""
+
+
+# Booked on top of a fal.ai estimate that is only approximate, so the spending
+# limit still holds when the bill comes out somewhat higher.
+APPROXIMATE_MARGIN = 0.25
+
+
+def request_estimate(endpoint_id: str, cost: float, approximate: bool) -> Estimate:
+    """Estimate from fal.ai's own quote for this exact request."""
+    basis = "fal.ai's quote for this request"
+    if approximate:
+        basis += f" (${cost:.4f}, approximate) plus a {APPROXIMATE_MARGIN:.0%} margin"
+        cost *= 1 + APPROXIMATE_MARGIN
+    if not math.isfinite(cost) or cost <= 0:
+        raise BudgetError(f"{endpoint_id}: fal.ai gave no usable cost estimate; refusing to submit")
+    cost = math.ceil(cost * 1e6 - 1e-6) / 1e6
+    return Estimate(1, "request", cost, "USD", cost, basis)
+
+
 def _dims(values: dict[str, Any]) -> tuple[int, int] | None:
     size = values.get("image_size")
     if isinstance(size, dict):
@@ -77,7 +98,7 @@ def estimate(price: Price, values: dict[str, Any], defaults: dict[str, Any]) -> 
         units = mp * n
         basis = f"{n} image(s) x {mp} MP ({dims[0]}x{dims[1]}, rounded up)"
     else:
-        raise BudgetError(
+        raise UnpredictableUnit(
             f"{price.endpoint_id} is billed per '{price.unit}', which fakeperson cannot estimate "
             "before running; refusing to submit"
         )

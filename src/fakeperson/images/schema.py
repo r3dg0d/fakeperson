@@ -123,10 +123,28 @@ def _param(name: str, spec: dict[str, Any], required: bool, components: dict[str
     )
 
 
+def _submit_operation(endpoint_id: str, paths: dict[str, Any]) -> dict[str, Any] | None:
+    """The POST that submits a job.
+
+    Usually its path is the endpoint id. Some models are published under an
+    alias (``openai/gpt-image-2`` documents ``/fal-ai/gpt-image-2``); then take
+    the only submit path there is, and nothing when that would be a guess.
+    """
+    exact = (paths.get(f"/{endpoint_id}") or {}).get("post")
+    if exact:
+        return dict(exact)
+    posts = [
+        ops["post"]
+        for path, ops in paths.items()
+        if "{" not in path and isinstance(ops, dict) and ops.get("post")
+    ]
+    return dict(posts[0]) if len(posts) == 1 else None
+
+
 def parse_model_schema(endpoint_id: str, openapi: dict[str, Any]) -> ModelSchema:
     components = openapi.get("components", {}).get("schemas", {})
     paths = openapi.get("paths", {})
-    post = (paths.get(f"/{endpoint_id}") or {}).get("post")
+    post = _submit_operation(endpoint_id, paths)
     if not post:
         raise SchemaError(f"{endpoint_id}: no submit operation in schema")
     body = (
