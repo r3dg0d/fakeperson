@@ -9,10 +9,14 @@ from typing import Any
 import httpx
 import pytest
 
+from fakeperson.identity.local import LocalProvider
+from fakeperson.identity.provider import IdentityRequest
 from fakeperson.images.budget import BudgetError, Estimate, Ledger, Price, estimate
 from fakeperson.images.fal import FalClient, FalError, JobEvent
 from fakeperson.images.provenance import DIGITAL_SOURCE_TYPE, label
-from fakeperson.images.schema import parse_model_schema, validate_input
+from fakeperson.images.schema import SchemaError, parse_model_schema, validate_input
+from fakeperson.library import Character
+from fakeperson.portrait import Plan, plan
 
 MODEL = "fal-ai/flux/schnell"
 Q = f"https://queue.fal.run/{MODEL}/requests/r1"
@@ -248,3 +252,72 @@ def test_jpeg_label_inserted_after_app0() -> None:
         json.dumps(label(b"RIFF", "image/webp", model=MODEL, character_id="c", tool="t")[1])
         == "false"
     )
+
+
+# ---- models published under an alias, billed per token -------------------------
+
+ALIASED = "openai/gpt-image-2.6/sunburst/text-to-image"
+
+
+def _aliased() -> dict[str, Any]:
+    path = Path(__file__).parent / "fixtures" / "fal_models_gpt_image_alias.json"
+    data: dict[str, Any] = json.loads(path.read_text())
+    return data
+
+
+def test_schema_documented_under_another_path() -> None:
+    openapi = _aliased()["models"][0]["openapi"]
+    s = parse_model_schema(ALIASED, openapi)
+    assert s.endpoint_id == ALIASED and s.params["prompt"].required and s.output_has_images
+    openapi["paths"]["/fal-ai/other"] = {"post": {}}
+    openapi["paths"]["/fal-ai/another"] = {"post": {"requestBody": {}}}
+    with pytest.raises(SchemaError, match="no submit operation"):  # two candidates: no guess
+        parse_model_schema(ALIASED, openapi)
+
+
+def _quote_client(item: dict[str, Any], confidence: str, seen: list[Any]) -> FalClient:
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/v1/models":
+            return httpx.Response(200, json=_aliased())
+        if req.url.path == "/v1/models/pricing":
+            price = {"endpoint_id": ALIASED, "unit_price": 1.0, "unit": "units", "currency": "USD"}
+            return httpx.Response(200, json={"prices": [price]})
+        assert req.method == "POST" and req.url.path == "/v1/models/pricing/estimate"
+        seen.append(json.loads(req.content))
+        body = {"currency": "USD", "confidence": confidence, "items": [item]}
+        return httpx.Response(200, json=body)
+
+    return _client(handler)
+
+
+def _plan(fal: FalClient, tmp_path: Path) -> Plan:
+    profile = LocalProvider().generate(IdentityRequest(count=1))[0]
+    ch = Character(profile=profile)
+    ledger = Ledger(tmp_path / "spend.jsonl")
+    return plan(fal, ledger, ch, ALIASED, {"quality": "high"}, 10.0, prompt="a portrait")
+
+
+def test_token_billed_model_uses_fal_quote_with_margin(tmp_path: Path) -> None:
+    seen: list[Any] = []
+    item = {"status": "complete", "cost_subtotal": "0.036215000", "cost_total": "0.030000000"}
+    e = _plan(_quote_client(item, "approximate", seen), tmp_path).estimate
+    assert e.cost == pytest.approx(0.036215 * 1.25, abs=2e-6) and e.unit == "request"
+    assert "approximate" in e.basis
+    sent = {"prompt": "a portrait", "quality": "high", "num_images": 1}
+    assert seen == [{"items": [{"endpoint_id": ALIASED, "input": sent}]}]
+    exact = _plan(_quote_client(item, "exact", seen), tmp_path).estimate
+    assert exact.cost == pytest.approx(0.036215)
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        {"status": "partial", "cost_subtotal": "0.01", "cost_total": "0.01"},
+        {"status": "unavailable", "cost_subtotal": None, "error": {"message": "not supported"}},
+        {"status": "complete", "cost_subtotal": "0", "cost_total": "0"},
+        {"status": "complete", "cost_subtotal": "nan", "cost_total": None},
+    ],
+)
+def test_no_usable_quote_refuses(item: dict[str, Any], tmp_path: Path) -> None:
+    with pytest.raises((FalError, BudgetError), match="refusing to submit"):
+        _plan(_quote_client(item, "approximate", []), tmp_path)

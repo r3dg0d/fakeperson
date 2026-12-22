@@ -8,7 +8,14 @@ from typing import Any
 
 from fakeperson import __version__
 from fakeperson.identity.normalize import now_iso
-from fakeperson.images.budget import Estimate, Ledger, estimate
+from fakeperson.images.budget import (
+    BudgetError,
+    Estimate,
+    Ledger,
+    UnpredictableUnit,
+    estimate,
+    request_estimate,
+)
 from fakeperson.images.fal import FalClient, FalError, JobEvent, JobResult
 from fakeperson.images.provenance import label
 from fakeperson.images.schema import ModelSchema, validate_input
@@ -98,7 +105,14 @@ def plan(
     if problems:
         raise PortraitError("; ".join(problems))
     defaults = {n: p.default for n, p in schema.params.items() if p.default is not None}
-    est = estimate(fal.price(model), values, defaults)
+    try:
+        est = estimate(fal.price(model), values, defaults)
+    except UnpredictableUnit as unit:
+        # e.g. billed per token: ask fal.ai to price this exact request
+        try:
+            est = request_estimate(model, *fal.quote(model, values))
+        except FalError as exc:
+            raise BudgetError(f"{unit} (no quote either: {exc})") from exc
     return Plan(model, values, est, schema, ledger.spent(), limit)
 
 

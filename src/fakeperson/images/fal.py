@@ -3,6 +3,7 @@
 Official endpoints only (https://fal.ai/docs):
   * GET  https://api.fal.ai/v1/models                 search, schemas (expand=openapi-3.0)
   * GET  https://api.fal.ai/v1/models/pricing         unit price per endpoint
+  * POST https://api.fal.ai/v1/models/pricing/estimate  quote for one request (free)
   * POST https://queue.fal.run/{endpoint}             submit
   * GET  .../requests/{id}/status, .../requests/{id}  progress, result
   * PUT  .../requests/{id}/cancel                     cancel
@@ -193,6 +194,32 @@ class FalClient:
                     endpoint_id, float(p["unit_price"]), str(p["unit"]), str(p["currency"])
                 )
         raise FalError(f"no price published for {endpoint_id}", kind="pricing")
+
+    def quote(self, endpoint_id: str, values: dict[str, Any]) -> tuple[float, bool]:
+        """What fal.ai expects this exact request to cost in USD, and whether that
+        is approximate. Nothing is generated and quoting is never billed."""
+        body = self._request(
+            "POST",
+            f"{API}/models/pricing/estimate",
+            auth=True,
+            params={"expand": "account_pricing"},
+            json={"items": [{"endpoint_id": endpoint_id, "input": values}]},
+        ).json()
+        item = next(iter(body.get("items") or []), None) or {}
+        # The list price counts when it is higher or the discount is unknown.
+        amounts = [item.get("cost_total"), item.get("cost_subtotal")]
+        try:
+            cost = max(float(a) for a in amounts if a is not None)
+        except ValueError:
+            cost = 0.0
+        if item.get("status") != "complete" or body.get("currency") != "USD" or cost <= 0:
+            err = item.get("error")
+            why = err.get("message") if isinstance(err, dict) else err
+            raise FalError(
+                f"fal.ai cannot say what {endpoint_id} will cost" + (f": {why}" if why else ""),
+                kind="pricing",
+            )
+        return cost, body.get("confidence") != "exact"
 
     def balance(self) -> float | None:
         """Account credit, if the key may read billing (needs billing permission)."""

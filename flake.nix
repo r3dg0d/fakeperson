@@ -11,7 +11,7 @@
       packages = forAll (pkgs: rec {
         fakeperson = pkgs.python3Packages.buildPythonApplication {
           pname = "fakeperson";
-          version = "0.1.0";
+          version = "0.1.1";
           pyproject = true;
           src = ./.;
           build-system = [ pkgs.python3Packages.hatchling ];
